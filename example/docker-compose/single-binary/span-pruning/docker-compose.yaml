@@ -1,0 +1,29 @@
+# Minimal Tempo + trace generator for testing span pruning in Grafana.
+# See README.md. Grafana is not included: point your own Grafana at http://localhost:3200.
+services:
+  tempo:
+    image: "grafana/tempo:${TEMPO_IMAGE_TAG:-3.1.1}"
+    command: ["-target=all", "-config.file=/etc/tempo.yaml"]
+    restart: always
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml
+      - tempo-data:/var/tempo
+    ports:
+      - "3200:3200" # Tempo HTTP API (what Grafana connects to)
+      - "4317:4317" # OTLP gRPC
+      - "4318:4318" # OTLP HTTP
+
+  # Sends a new test trace every 1-3 seconds. Nothing to install or configure.
+  k6-tracing:
+    image: ghcr.io/grafana/xk6-client-tracing:v0.0.11
+    volumes:
+      - ./k6-span-pruning.js:/k6-span-pruning.js
+    command: ["run", "/k6-span-pruning.js"]
+    environment:
+      - ENDPOINT=tempo:4317
+    restart: always
+    depends_on:
+      - tempo
+
+volumes:
+  tempo-data:
